@@ -1167,21 +1167,37 @@ var PubSubApiClient = class {
    */
   close() {
     this.#logger.info("Clear subscriptions and streams");
-    this.#subscriptions.forEach(
-      (sub) => sub.grpcSubscription.removeAllListeners()
-    );
+    this.#subscriptions.forEach((sub) => {
+      this.#shutdownStream(sub.grpcSubscription);
+    });
     this.#subscriptions.clear();
-    this.#managedSubscriptions.forEach(
-      (sub) => sub.grpcSubscription.removeAllListeners()
-    );
+    this.#managedSubscriptions.forEach((sub) => {
+      this.#shutdownStream(sub.grpcSubscription);
+    });
     this.#managedSubscriptions.clear();
-    this.#publishStreams.forEach(
-      (pub) => pub.grpcPublishStream.removeAllListeners()
-    );
+    this.#publishStreams.forEach((pub) => {
+      this.#shutdownStream(pub.grpcPublishStream);
+    });
     this.#publishStreams.clear();
     this.#schemas.clear();
     this.#logger.info("Closing gRPC client");
     this.#client?.close();
+  }
+  /**
+   * Shuts down a stream by:
+   * - removing all listeners
+   * - switching to error logging only
+   * - calling 'cancel' on the gRPC client
+   * @param {Subscription|PublishStream} stream
+   */
+  #shutdownStream(stream) {
+    stream.removeAllListeners();
+    stream.on("error", (error) => {
+      this.#logger.debug(
+        `Ignoring gRPC stream error after close(): ${error.message}`
+      );
+    });
+    stream.cancel();
   }
   /**
    * Injects the standard event handling logic on a subscription
